@@ -1,0 +1,73 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Customer {
+  id        Int          @id @default(autoincrement())
+  name      String
+  email     String       @unique
+  phone     String?      @unique
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  Ambassador Ambassador?
+  Orders    Order[]
+}
+
+model Ambassador {
+  id              Int       @id @default(autoincrement())
+  customerId      Int       @unique
+  customer        Customer  @relation(fields: [customerId], references: [id])
+  referralCode    String    @unique
+  activatedAt     DateTime
+  lastRedeemedAt  DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  ReferredOrders  Order[]   @relation("ReferredBy")
+  Redemptions     Redemption[]
+}
+
+model Order {
+  id                        Int         @id @default(autoincrement())
+  customerId                Int
+  customer                  Customer    @relation(fields: [customerId], references: [id])
+  referredByAmbassadorId    Int?
+  referredByAmbassador      Ambassador? @relation("ReferredBy", fields: [referredByAmbassadorId], references: [id])
+  totalAmount               Decimal     @db.Decimal(12, 2)
+  status                    OrderStatus
+  placedAt                  DateTime
+  createdAt                 DateTime    @default(now())
+  updatedAt                 DateTime    @updatedAt
+
+  @@index([referredByAmbassadorId, placedAt])
+  @@index([status])
+}
+
+model Redemption {
+  id                     Int       @id @default(autoincrement())
+  ambassadorId           Int
+  ambassador             Ambassador @relation(fields: [ambassadorId], references: [id])
+  eligibleTotalSnapshot  Decimal    @db.Decimal(12, 2)
+  cashAmount             Decimal    @db.Decimal(12, 2)
+  discountAmount         Decimal    @db.Decimal(12, 2)
+  redeemedAt             DateTime
+  notes                  String?
+}
+
+enum OrderStatus {
+  paid
+  refunded
+  void
+}
